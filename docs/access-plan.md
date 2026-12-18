@@ -1,0 +1,5 @@
+# Access change, acceptance before implementation
+
+Baseline c06e66c scopes tasks, idempotency, subscription ID and delivery claims to SHA-256 of a bearer. Changing it strands tasks, invalidates AES-GCM associated IDs and risks cancelling pending deliveries. Bind a verified legacy namespace offline to a fingerprint of issuer, audience and allowed email in one SQLite transaction. Refuse mismatches before starting either worker. Keep the existing key and records unchanged. Roll back offline. No runtime bearer fallback.
+
+Accept only one RS256 Access application assertion with signed identity and time checks. Reject bad credentials before dispatch, distinguish policy denial and key outages. Test exact routes with disposable independent Python RSA/JWKS, bounded caching, malformed requests, revoked or replaced credentials, restart without inbound traffic and signed webhook round trip. Mutate signature and claim checks in disposable copies. Preserve bearer regressions, test Linux containers in Actions. No live infrastructure, secrets, callbacks or deployment.

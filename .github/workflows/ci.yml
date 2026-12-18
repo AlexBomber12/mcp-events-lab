@@ -20,9 +20,11 @@ jobs:
           python tests/smoke.py
           python tests/mutations.py
           python tests/e2e.py
+          python tests/access_mutations.py
+          python tests/access.py
       - name: Local image only
         run: |
-          export LAB_TOKEN="$(openssl rand -hex 24)" LAB_KEY="$(openssl rand -base64 32)"
+          export LAB_AUTH_MODE=bearer LAB_TOKEN="$(openssl rand -hex 24)" LAB_KEY="$(openssl rand -base64 32)"
           trap 'docker compose down -v' EXIT
           docker compose build
           docker compose up --pull never --wait --wait-timeout 60
@@ -30,4 +32,15 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18080/mcp)" = 401
           docker compose restart lab
           curl --retry 8 --retry-connrefused -fsS http://127.0.0.1:18080/health
+          docker compose stop lab
+          export LAB_AUTH_MODE=cloudflare LAB_CF_ISSUER=https://synthetic.cloudflareaccess.com
+          export LAB_CF_AUDIENCE="$(openssl rand -hex 32)" LAB_CF_ALLOWED_EMAIL=test@example.invalid
+          docker compose run --rm --no-deps lab --bind-cloudflare
+          legacy="$LAB_TOKEN"
+          unset LAB_TOKEN
+          docker compose up --pull never --wait --wait-timeout 60
+          curl -fsS http://127.0.0.1:18080/ready
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $legacy" -X POST http://127.0.0.1:18080/mcp)" = 401
+          docker compose stop lab
+          LAB_TOKEN="$legacy" docker compose run --rm --no-deps lab --unbind-cloudflare
       - run: cargo install cargo-audit --locked && cargo audit

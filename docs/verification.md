@@ -1,4 +1,21 @@
-# Verification record • 2026-12-18
+# Access verification • 2026-12-18
+
+Baseline c06e66c subsequently passed [Linux CI](https://github.com/AlexBomber12/mcp-events-lab/actions/runs/50389125112). For this change use the push run matching the exact main SHA. The old Windows-only record below is historical.
+
+| Security property | Expected and observed on disposable Windows host | Reproduce |
+|---|---|---|
+| Origin filter | Invalid signatures, issuer including array, audience, type, time, missing claims, unsigned and wrong algorithms, duplicate, malformed and oversized assertions rejected. Authorization and cookies cannot replace an assertion. Spoofed identity denied. Valid proxy headers accepted. Database dump unchanged across rejection probes. | python tests/access.py |
+| Rotation and faults | Eight simultaneous cold requests triggered one fetch. Twenty unknown IDs during cooldown caused no additional fetch. Previous and new keys accepted, removed key rejected. Cold outage and expired cache returned 503. Fresh cached key survived failed refresh. Timeout, disconnect, malformed, empty and oversized sets failed closed. | tests/access.py, Keys and exercise |
+| Stable namespace | Wrong bearer and implicit adoption failed. Explicit bind, rollback and rebind preserved task ID and subscription ID. Changed configured user refused startup. Same email with changed subject after restart and forbidden unsubscribe returned 403. | tests/access.py, legacy.db fixture |
+| Asynchronous processing | Independent Python cryptography generated ephemeral RSA keys. Actual Rust HTTP handlers processed initialization, notification, discovery, subscriptions and writes. After process termination and JWT expiration, two signed requests arrived before any new JWKS call. Renewal preserved subscription IDs. Exactly one completion after duplicate write. No deliveries after unsubscribe. Sentinel checks passed. | tests/access.py and receiver.py |
+| Security mutations | Four unique disposable Rust edits skipped signature, issuer, audience or email validation respectively. Each failed on its named negative control. Unmodified suite passed before and after. No survivors. | python tests/access_mutations.py |
+| Regression | Formatting, strict locked Clippy, locked build, 3 Rust tests, normal smoke, two receiver mutations and disconnected bearer E2E passed | README commands |
+
+A fresh independent static reviewer identified the reassigned-email risk, a bounded cold refresh cancellation delay and missing negative tests. The revised implementation pins the first verified subject digest and rejects changes, documents the 30-second cooldown and tests cold failure, still-fresh keys, signed oversized assertions and denied access to real fixture records. Separate adversarial review checked issuer parsing, SDK header handling, trusted key selection, transactional binding, ciphertext association and rollback. The locked audit scanned 241 dependencies against 1662 advisories with no findings. Static review did not execute the revised suite. SQLite subjects are hashed, not anonymized. First enrollment trusts the configured policy and signed email. Blocking or rotating Access sessions cannot revoke a worker's existing grant.
+
+CI also builds a local AMD64 image and exercises bearer health, restart, offline bind, Cloudflare readiness without LAB_TOKEN, legacy rejection and unbind. Real TLS retrieval, Cloudflare policy, OAuth redirects, Tunnel routing and hosted Work and Dot remain NOT_TESTED. The independent issuer substitutes only the remote key source and never accepts production credentials.
+
+## Historical verification record • 2026-12-18
 
 Local host Windows AMD64, temporary stable Rust 1.100.1 GNU, w64devkit 2.12.1, CPython 3.12.16 and official Python MCP 1.30.0. The host lacked a Rust toolchain. The temporary GCC installation needed its combined libgcc archive copied under the linker name libgcc_eh.a. This is host setup only. No target Linux binary was executed.
 

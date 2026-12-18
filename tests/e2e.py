@@ -206,7 +206,7 @@ with tempfile.TemporaryDirectory() as tmp:
     advance(0)
     token=secrets.token_hex(24)
     headers={"Authorization":"Bearer "+token,"Accept":"application/json, text/event-stream","MCP-Protocol-Version":"2025-11-25"}
-    env=dict(os.environ,LAB_KEY=base64.b64encode(os.urandom(32)).decode(),LAB_TOKEN=token,
+    env=dict(os.environ,LAB_AUTH_MODE='bearer',LAB_KEY=base64.b64encode(os.urandom(32)).decode(),LAB_TOKEN=token,
         LAB_DB=str(root/"test.db"),LAB_BIND="127.0.0.1:0",LAB_TEST_RECEIVER=str(s.server_port))
     db=sqlite3.connect(root/"test.db",isolation_level=None)
     with (root/"log").open("w") as log:

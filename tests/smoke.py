@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as d:
         sock.bind(("127.0.0.1",0))
         bind="127.0.0.1:"+str(sock.getsockname()[1])
     token=secrets.token_hex(24)
-    env=dict(os.environ,LAB_KEY=base64.b64encode(os.urandom(32)).decode(),LAB_DB="test.db",
+    env=dict(os.environ,LAB_AUTH_MODE='bearer',LAB_KEY=base64.b64encode(os.urandom(32)).decode(),LAB_DB="test.db",
              LAB_BIND=bind,LAB_TOKEN=token)
     proc=subprocess.Popen([exe],cwd=d,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
     try:

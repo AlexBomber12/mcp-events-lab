@@ -10,3 +10,5 @@ CREATE TABLE IF NOT EXISTS deliveries(
  event TEXT,sub TEXT,generation TEXT,state TEXT,next INTEGER,n INTEGER,PRIMARY KEY(event,sub));
 CREATE TABLE IF NOT EXISTS attempts(
  event TEXT,sub TEXT,n INTEGER,started INTEGER,status INTEGER,outcome TEXT,PRIMARY KEY(event,sub,n));
+CREATE TABLE IF NOT EXISTS access_binding(
+ id INTEGER PRIMARY KEY CHECK(id=1), principal TEXT NOT NULL, owner TEXT NOT NULL, subject TEXT);

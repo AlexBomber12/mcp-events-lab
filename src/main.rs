@@ -1,3 +1,4 @@
+mod auth;
 #[cfg(test)]
 mod checks;
 mod hook;
@@ -191,30 +192,40 @@ async fn run() -> Result<()> {
             ),
         )
         .init();
-    let token = env::var("LAB_TOKEN")?;
-    ensure!(token.len() >= 32 && identifier(&token));
+    let auth = Arc::new(auth::Auth::load()?);
+    #[cfg(test)]
+    let cmd = env::var("LAB_TEST_COMMAND").unwrap_or_default();
+    #[cfg(not(test))]
+    let cmd = env::args().skip(1).collect::<Vec<_>>().join(" ");
+    let offline = !cmd.is_empty();
     let key = BASE64_STANDARD
         .decode(env::var("LAB_KEY")?)?
         .try_into()
         .ok()
         .context("key")?;
-    let lab = Lab {
+    let mut lab = Lab {
         path: Arc::new(env::var("LAB_DB")?),
-        owner: Arc::new(hash(token.as_bytes())),
+        owner: Arc::default(),
         key,
         subscriptions: Default::default(),
     };
     let check = lab.clone();
-    lab.db(move |c, _| {
-        c.execute_batch(include_str!("schema.sql"))?;
-        let mut q = c.prepare("SELECT id,box FROM subs")?;
-        let mut rows = q.query([])?;
-        while let Some(row) = rows.next()? {
-            check.open(&row.get::<_, String>(0)?, row.get(1)?)?;
-        }
-        Ok(())
-    })
-    .await?;
+    let config = auth.clone();
+    lab.owner = Arc::new(
+        lab.db(move |c, _| {
+            c.execute_batch(include_str!("schema.sql"))?;
+            let mut q = c.prepare("SELECT id,box FROM subs")?;
+            let mut rows = q.query([])?;
+            while let Some(row) = rows.next()? {
+                check.open(&row.get::<_, String>(0)?, row.get(1)?)?;
+            }
+            config.owner(c, &cmd)
+        })
+        .await?,
+    );
+    if offline {
+        return Ok(());
+    }
     let service: StreamableHttpService<
         _,
         rmcp::transport::streamable_http_server::session::local::LocalSessionManager,
@@ -230,27 +241,35 @@ async fn run() -> Result<()> {
             .with_max_request_body_bytes(16384)
             .with_allowed_hosts(["localhost", "127.0.0.1", "mcp-events.alexbomber.com"]),
     );
-    let auth = format!("Bearer {token}");
+
     let slots = Arc::new(tokio::sync::Semaphore::new(16));
     let ready = lab.clone();
+    let identity = lab.clone();
     let app = Router::new()
         .route_service("/mcp", service)
-        .route_layer(middleware::from_fn(move |req: Request, next: Next| {
+        .route_layer(middleware::from_fn(move |mut req: Request, next: Next| {
             let permit = slots.clone().try_acquire_owned();
-            let ok = req
-                .headers()
-                .get("authorization")
-                .is_some_and(|h| bool::from(h.as_bytes().ct_eq(auth.as_bytes())));
+            let auth = auth.clone();
+            let identity = identity.clone();
             async move {
                 if req.headers().contains_key("origin") {
                     return StatusCode::FORBIDDEN.into_response();
                 }
-                if !ok {
-                    return StatusCode::UNAUTHORIZED.into_response();
-                }
+
                 let Ok(_permit) = permit else {
                     return StatusCode::TOO_MANY_REQUESTS.into_response();
                 };
+                if let Err(status) = auth.check(req.headers(), &identity).await {
+                    return status.into_response();
+                }
+                for h in [
+                    "authorization",
+                    "cf-access-jwt-assertion",
+                    "cookie",
+                    "cf-access-authenticated-user-email",
+                ] {
+                    req.headers_mut().remove(h);
+                }
                 let request_id = id();
                 info!(request_id, "MCP request");
                 next.run(req).await

@@ -4,43 +4,19 @@
 
 ## Подготовка
 
-1. Убедитесь, что согласованы версия кода и окно проверки. Для команд ниже предполагается отдельный каталог /opt/mcp-events-lab с проверенным исходным кодом, Docker Compose v2 и openssl. Если каталог или утверждённый код отсутствует, остановитесь. Проверьте свободный порт и архитектуру.
-
-```bash
-cd /opt/mcp-events-lab || exit 1
-git status --short
-git rev-parse HEAD
-uname -m
-docker compose version
-ss -ltn 'sport = :18080'
-```
-
-2. До подключения клиента нужен отдельный настроенный шлюз OAuth по [условиям безопасности](security.md). Он должен обслуживать только разрешённую учётную запись и подставлять закрытый токен приложения. Не передавайте этот токен в чат, URL, журналы или интерфейс плагина. Проверьте механизм немедленной остановки при отзыве доступа. Без шлюза публичный опыт заблокирован. Пример nginx не настраивает OAuth.
-3. Только для новой установки создайте закрытый файл. При повторном запуске сохраните прежние ключи и том. Не включайте трассировку shell.
-
-```bash
-umask 077
-if [ ! -e .env ]; then
-  printf 'LAB_KEY=%s\nLAB_TOKEN=%s\n' "$(openssl rand -base64 32)" "$(openssl rand -hex 24)" > .env
-fi
-docker compose build lab
-docker compose up -d --no-build --pull never --wait lab
-curl -fsS http://127.0.0.1:18080/health
-curl -fsS http://127.0.0.1:18080/ready
-curl -sS -o /dev/null -w '%{http_code}\n' -X POST https://mcp-events.alexbomber.com/mcp
-```
-
-Последний запрос без авторизации должен вернуть 401. При другом результате не продолжайте. Никогда не выводите полный docker inspect или docker compose config с секретами.
+1. Для существующего тома сначала выполните [обновление и проверку Access](deployment-ru.md) на SERVER. До разрешённого подключения туннеля внешний опыт заблокирован. Не создавайте новую базу и не меняйте LAB_KEY.
+2. Убедитесь в успешной авторизации через Managed OAuth отдельно в Work и Dot. Проверьте разрешённый адрес, облачный режим и обратный вызов. Введённый вручную Bearer не подтверждает работу OAuth.
+3. Проверьте отказ локального /mcp без утверждения Access и доступность /ready по инструкции обновления. Не выводите токены и полный docker inspect.
 
 4. В отдельном терминале SERVER наблюдайте журнал. Для снимков используйте только указанные столбцы. Нужны права на чтение тома и sqlite3 на SERVER.
 
 ```bash
-cd /opt/mcp-events-lab
+cd /home/alexey/mcp-events-lab
 docker compose logs --since 15m -f lab
 ```
 
 ```bash
-cd /opt/mcp-events-lab
+cd /home/alexey/mcp-events-lab
 db="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/data"}}{{.Source}}{{end}}{{end}}' "$(docker compose ps -q lab)")/lab.db"
 test "$db" != /lab.db || exit 1
 snapshot() {

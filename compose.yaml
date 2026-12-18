@@ -4,7 +4,11 @@ services:
     build: .
     platform: linux/amd64
     environment:
-      LAB_TOKEN: ${LAB_TOKEN:?set LAB_TOKEN}
+      LAB_AUTH_MODE: ${LAB_AUTH_MODE:?select bearer or cloudflare}
+      LAB_TOKEN: ${LAB_TOKEN:-}
+      LAB_CF_ISSUER: ${LAB_CF_ISSUER:-}
+      LAB_CF_AUDIENCE: ${LAB_CF_AUDIENCE:-}
+      LAB_CF_ALLOWED_EMAIL: ${LAB_CF_ALLOWED_EMAIL:-}
       LAB_KEY: ${LAB_KEY:?set LAB_KEY}
     ports:
       - "127.0.0.1:18080:8080"

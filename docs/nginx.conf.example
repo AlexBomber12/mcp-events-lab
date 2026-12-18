@@ -1,5 +1,5 @@
-# Inside the existing TLS virtual host mcp-events.alexbomber.com, ONLY behind
-# an OAuth resource gateway that authenticates and replaces Authorization.
+# Optional legacy example only. Direct Cloudflare Tunnel needs no nginx.
+# Preserve Host, Origin and the Access assertion. Never inject a bearer.
 location = /mcp {
     client_max_body_size 16k;
     proxy_http_version 1.1;
