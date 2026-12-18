@@ -1,0 +1,33 @@
+name: lab
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: |
+          rustup toolchain install 1.100.1 --profile minimal -c clippy,rustfmt
+          rustup default 1.100.1
+          python -m pip install -r tests/requirements.txt
+          cargo fmt --check
+          cargo clippy --locked --all-targets --all-features -- -D warnings
+          cargo test --locked
+          python tests/smoke.py
+          python tests/mutations.py
+          python tests/e2e.py
+      - name: Local image only
+        run: |
+          export LAB_TOKEN="$(openssl rand -hex 24)" LAB_KEY="$(openssl rand -base64 32)"
+          trap 'docker compose down -v' EXIT
+          docker compose build
+          docker compose up --pull never --wait --wait-timeout 60
+          curl -fsS http://127.0.0.1:18080/ready
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18080/mcp)" = 401
+          docker compose restart lab
+          curl --retry 8 --retry-connrefused -fsS http://127.0.0.1:18080/health
+      - run: cargo install cargo-audit --locked && cargo audit
